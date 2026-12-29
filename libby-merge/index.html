@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Libby Tag CSV Merger</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; line-height: 1.5; }
+  h1, h2 { margin-top: 1.5rem; }
+  .note { background: #f4f6f8; border-left: 4px solid #4a6fa5; padding: .75rem 1rem; margin: 1rem 0; font-size: .92rem; }
+  .error { background: #fdecea; border-left: 4px solid #c62828; padding: .75rem 1rem; margin: 1rem 0; color: #7f1d1d; }
+  .controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin: 1rem 0; }
+  button { padding: .5rem .9rem; cursor: pointer; border: 1px solid #333; background: #fff; border-radius: 4px; }
+  button.primary { background: #1f4e79; color: #fff; border-color: #1f4e79; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .file-row { display: flex; gap: .5rem; align-items: center; margin: .4rem 0; }
+  .file-row input[type="text"] { padding: .35rem .5rem; width: 220px; }
+  table { width: 100%; border-collapse: collapse; margin-top: .75rem; font-size: .9rem; }
+  th, td { border: 1px solid #d0d7de; padding: .45rem .6rem; text-align: left; vertical-align: top; }
+  th { background: #f0f2f5; }
+  .hidden { display: none; }
+*{box-sizing:border-box}html{background:#f6f5ee;color:#153a34}body{color:#193f39}h1{font:500 clamp(31px,5vw,55px) Georgia;letter-spacing:-.04em;margin-bottom:15px}h2{font:500 24px Georgia}.note{border-left:4px solid #bc6042;background:#fff9ed;padding:18px;border-radius:4px 14px 14px 4px}.controls,section{background:#fffefa;padding:18px;border-radius:14px;border:1px solid #e0dfd6;margin:15px 0}section h2{margin-top:0}button,input{max-width:100%;font-size:15px}button{padding:10px 14px;border:1px solid #bac8c0;border-radius:8px;color:#234039}button.primary,#exportBtn:not(:disabled){background:#17483d;color:white}#fileList span{overflow-wrap:anywhere}.file-row{flex-wrap:wrap}.file-row input[type=text]{font-size:16px;border:1px solid #bec9c0;border-radius:6px;padding:8px;flex:auto}#mergedWrap,#candidatesWrap{overflow:auto}td{overflow-wrap:anywhere;min-width:120px}th{background:#e2eee7;color:#234039}body{margin-top:24px}button:enabled:hover{outline:2px solid #bf723f}</style>
+</head>
+<body>
+  <h1>Libby Tag CSV Merger</h1>
+  <div class="note">
+    Runs offline in your browser. Merges multiple Libby tag CSV exports into one spreadsheet-safe CSV.
+    Matches strictly by ISBN when present; rows without an ISBN that share a Title + Author are flagged separately for review.
+    <strong>For your personal archive.</strong> This tool does not update Libby.
+  </div>
+
+  <div class="controls">
+    <input id="fileInput" type="file" accept=".csv,text/csv" multiple>
+
+    <button id="mergeBtn" class="primary" type="button" disabled>Merge CSVs</button>
+    <button id="exportBtn" type="button" disabled>Export Merged CSV</button>
+  </div>
+
+  <div id="errorBox" class="error hidden" role="alert"></div>
+
+  <section id="filesSection" class="hidden">
+    <h2>Loaded Files &amp; Editable Tag Names</h2>
+    <div id="fileList"></div>
+  </section>
+
+  <section id="resultsSection" class="hidden">
+    <h2 id="mergedHeading">Merged Books</h2>
+    <div id="mergedWrap"></div>
+  </section>
+
+  <section id="candidatesSection" class="hidden">
+    <h2 id="candidatesHeading">Flagged Title + Author Candidates (No ISBN)</h2>
+    <div id="candidatesWrap"></div>
+  </section>
+
+<script>
+(() => {
+  const state = { files: [], merged: [], candidates: [] };
+  const $ = id => document.getElementById(id);
+
+  function showError(msg) {
+    const box = $("errorBox");
+    if (!msg) { box.classList.add("hidden"); box.textContent = ""; return; }
+    box.textContent = msg;
+    box.classList.remove("hidden");
+  }
+
+  function parseCSV(text, filename) {
+    const clean = text.replace(/^\uFEFF/, "");
+    if (!clean.trim()) throw new Error(`File "${filename}" is empty.`);
+    const rows = [];
+    let row = [], field = "", inQuotes = false;
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (clean[i + 1] === '"') { field += '"'; i++; }
+          else { inQuotes = false; }
+        } else { field += ch; }
+      } else {
+        if (ch === '"') {
+          if (field.length > 0) throw new Error(`Malformed quote in "${filename}" near position ${i}.`);
+          inQuotes = true;
+        } else if (ch === ",") { row.push(field); field = ""; }
+        else if (ch === "\r" || ch === "\n") {
+          if (ch === "\r" && clean[i + 1] === "\n") i++;
+          row.push(field); field = "";
+          if (row.some(c => c.trim() !== "")) rows.push(row);
+          row = [];
+        } else { field += ch; }
+      }
+    }
+    if (inQuotes) throw new Error(`Unclosed quote in "${filename}".`);
+    row.push(field);
+    if (row.some(c => c.trim() !== "")) rows.push(row);
+    if (rows.length < 2) throw new Error(`File "${filename}" must include a header row and at least one data row.`);
+    return rows;
+  }
+
+  function findCol(headers, names) {
+    const norm = headers.map(h => h.trim().toLowerCase());
+    for (const n of names) {
+      const idx = norm.indexOf(n);
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  }
+
+  function normISBN(v) { return (v || "").replace(/[^0-9Xx]/g, "").toUpperCase(); }
+  function normText(v) { return (v || "").trim().toLowerCase().replace(/\s+/g, " "); }
+  function defaultTag(name) { return name.replace(/\.csv$/i, "").trim() || "untitled"; }
+
+  function invalidate(){
+    $("exportBtn").disabled=true;
+    $("resultsSection").classList.add("hidden");
+    $("candidatesSection").classList.add("hidden");
+    state.merged=[]; state.candidates=[];
+  }
+  function renderFileList() {
+    invalidate();
+    const list = $("fileList");
+    list.textContent = "";
+    $("filesSection").classList.toggle("hidden", state.files.length === 0);
+    $("mergeBtn").disabled = state.files.length === 0;
+    state.files.forEach((f, idx) => {
+      const div = document.createElement("div");
+      div.className = "file-row";
+      const label = document.createElement("span");
+      label.textContent = `${f.filename} -> Tag:`;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = f.tag;
+      input.setAttribute("aria-label", `Tag name for ${f.filename}`);
+      input.addEventListener("input", e => { state.files[idx].tag = e.target.value;invalidate(); });
+      div.append(label, input);
+      list.appendChild(div);
+    });
+  }
+
+  function renderTable(container, headers, rows) {
+    container.textContent = "";
+    const table = document.createElement("table");
+    const thead = document.createElement("thead");
+    const trH = document.createElement("tr");
+    headers.forEach(h => {
+      const th = document.createElement("th");
+      th.textContent = h;
+      trH.appendChild(th);
+    });
+    thead.appendChild(trH);
+    const tbody = document.createElement("tbody");
+    rows.forEach(r => {
+      const tr = document.createElement("tr");
+      r.forEach(cell => {
+        const td = document.createElement("td");
+        td.textContent = cell;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.append(thead, tbody);
+    container.appendChild(table);
+  }
+
+  function mergeFiles() {
+    showError("");
+    const byISBN = new Map();
+    const noISBN = [];
+    try {
+      for (const f of state.files) {
+        const tag = f.tag.trim();
+        if (!tag) throw new Error(`Tag name for "${f.filename}" cannot be empty.`);
+        const rows = parseCSV(f.content, f.filename);
+        const headers = rows[0];
+        const iTitle = findCol(headers, ["title", "book title"]);
+        const iAuthor = findCol(headers, ["author", "authors"]);
+        const iISBN = findCol(headers, ["isbn", "isbn13", "isbn-13", "isbn10"]);
+        if (iTitle === -1) throw new Error(`File "${f.filename}" is missing a "title" column.`);
+        for (let r = 1; r < rows.length; r++) {
+          const cols = rows[r];
+          const title = (cols[iTitle] || "").trim();
+          const author = iAuthor !== -1 ? (cols[iAuthor] || "").trim() : "";
+          const rawISBN = iISBN !== -1 ? (cols[iISBN] || "").trim() : "";
+          const norm = normISBN(rawISBN);
+        const isbn = /^(?:\d{9}[0-9X]|\d{13})$/.test(norm) ? norm : '';
+          if (!title && !isbn) continue;
+          if (isbn) {
+            if (!byISBN.has(isbn)) {
+              byISBN.set(isbn, { isbn, title, author, tags: new Set(), status: "Merged by ISBN" });
+            }
+            const rec = byISBN.get(isbn);
+            if (!rec.title && title) rec.title = title;
+            if (!rec.author && author) rec.author = author;
+            rec.tags.add(tag);
+          } else {
+            noISBN.push({ isbn: rawISBN, title, author, tags: new Set([tag]), status: rawISBN?"Check ISBN":"No ISBN" });
+          }
+        }
+      }
+
+      const taGroups = new Map();
+      noISBN.forEach(item => {
+        const key = `${normText(item.title)}||${normText(item.author)}`;
+        if (item.title && item.author) {
+          if (!taGroups.has(key)) taGroups.set(key, []);
+          taGroups.get(key).push(item);
+        }
+      });
+
+      const candidates = [];
+      for (const group of taGroups.values()) {
+        if (group.length > 1) {
+          group.forEach(item => { item.status = "Candidate match (Title + Author, no ISBN)"; });
+          candidates.push(...group);
+        }
+      }
+
+      state.merged = [...byISBN.values(), ...noISBN];
+      state.candidates = candidates;
+
+      $("mergedHeading").textContent = `Merged Books (${state.merged.length})`;
+      renderTable($("mergedWrap"), ["ISBN", "Title", "Author", "Tags", "Match Status"],
+        state.merged.map(m => [m.isbn, m.title, m.author, [...m.tags].join("; "), m.status]));
+      $("resultsSection").classList.remove("hidden");
+
+      $("candidatesSection").classList.toggle("hidden", candidates.length === 0);
+      if (candidates.length > 0) {
+        $("candidatesHeading").textContent = `Flagged Title + Author Candidates (${candidates.length})`;
+        renderTable($("candidatesWrap"), ["Title", "Author", "Tag", "Note"],
+          candidates.map(c => [c.title, c.author, [...c.tags].join("; "), "Verify before manual merge"]));
+      }
+      $("exportBtn").disabled = state.merged.length === 0;
+    } catch (err) {
+      showError(err.message);
+      $("exportBtn").disabled = true;
+    }
+  }
+
+  function safeCSVCell(val) {
+    let s = String(val ?? "");
+    if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s;
+    if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function exportCSV() {
+    const header = ["ISBN", "Title", "Author", "Tags", "Match Status"];
+    const lines = [header.map(safeCSVCell).join(",")];
+    state.merged.forEach(m => {
+      lines.push([m.isbn, m.title, m.author, [...m.tags].join("; "), m.status].map(safeCSVCell).join(","));
+    });
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "libby-merged-tags.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  $("fileInput").addEventListener("change", async e => {
+    showError("");
+    const picked = [...e.target.files];
+    if (!picked.length) return;
+    invalidate();
+    if (picked.reduce((n,f)=>n+f.size,0)>16000000){showError("Select CSV files totaling under 16 MB.");return;}
+    try {
+      state.files = await Promise.all(picked.map(async file => ({
+        filename: file.name,
+        tag: defaultTag(file.name),
+        content: await file.text()
+      })));
+      renderFileList();
+    } catch {
+      showError("Failed to read one or more selected files.");
+    }
+  });
+
+  $("mergeBtn").addEventListener("click", mergeFiles);
+  $("exportBtn").addEventListener("click", exportCSV);
+})();
+</script>
+</body>
+</html>

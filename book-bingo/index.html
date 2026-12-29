@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Book Bingo Matcher</title>
+<style>
+  :root { --bg: #f8f7f4; --card: #ffffff; --text: #1f2328; --muted: #59636e; --border: #d0d7de; --accent: #0969da; --err: #cf222e; --ok: #1a7f37; }
+  * { box-sizing: border-box; }
+  body { overflow-wrap:anywhere; margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; padding: 24px 16px; }
+  main { max-width: 760px; margin: 0 auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 24px; }
+  h1 { margin: 0 0 8px; font-size: 1.5rem; }
+  p.note { margin: 0 0 16px; color: var(--muted); font-size: 0.95rem; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  textarea { width: 100%; min-height: 150px; padding: 10px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.95rem; border: 1px solid var(--border); border-radius: 6px; resize: vertical; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border); background: #fff; color: var(--text); font-weight: 600; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .error { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--err); background: #ffebe9; color: var(--err); border-radius: 6px; white-space: pre-wrap; font-size: 0.92rem; }
+  .status { margin-top: 8px; font-size: 0.9rem; color: var(--ok); min-height: 1.2em; }
+  .results { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px; }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  ul { margin: 0 0 16px; padding-left: 20px; }
+  .meta { color: var(--muted); font-size: 0.95rem; margin-bottom: 12px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Book Bingo Matcher</h1>
+  <p class="note">
+    Enter one book per line as <code>Book Title | 1, 2, 14</code> using square numbers 1–25.
+    We fill as many squares as possible, using each book once. Check eligibility and author rules yourself.
+  </p>
+
+  <label for="input">Books and eligible squares (1–25)</label>
+  <textarea id="input" spellcheck="false"></textarea>
+
+  <div class="actions">
+    <button id="solveBtn" class="primary" type="button">Match Squares</button>
+
+    <button id="copyBtn" type="button" disabled>Copy Plan</button>
+    <button id="clearBtn" type="button">Clear</button>
+  </div>
+
+  <div id="errorBox" class="error hidden" role="alert"></div>
+  <textarea hidden readonly id="manual" aria-label="Plan for manual copying"></textarea>
+  <div id="statusBox" class="status" aria-live="polite"></div>
+
+  <section id="results" class="results hidden">
+    <div id="summary" class="meta"></div>
+    <h2>Assigned Squares</h2>
+    <ul id="assignedList"></ul>
+    <h2>Remaining Squares</h2>
+    <p id="remainingText" class="meta"></p>
+    <div id="unassignedWrap" class="hidden">
+      <h2>Unassigned Books</h2>
+      <ul id="unassignedList"></ul>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+
+  const inputEl = document.getElementById("input");
+  const solveBtn = document.getElementById("solveBtn");
+
+  const copyBtn = document.getElementById("copyBtn");
+  const clearBtn = document.getElementById("clearBtn");
+  const errorBox = document.getElementById("errorBox");
+  const statusBox = document.getElementById("statusBox");
+  const resultsEl = document.getElementById("results");
+  const summaryEl = document.getElementById("summary");
+  const assignedList = document.getElementById("assignedList");
+  const remainingText = document.getElementById("remainingText");
+  const unassignedWrap = document.getElementById("unassignedWrap");
+  const unassignedList = document.getElementById("unassignedList");
+
+  const manual = document.getElementById("manual");
+  let lastPlanText = "";
+
+  function parseInput(raw) {
+    const lines = raw.split(/\r?\n/);
+    const books = [];
+    const seen = new Set();
+    const errors = [];
+
+    lines.forEach((line, idx) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      const lineNo = idx + 1;
+      const sep = trimmed.indexOf("|");
+      if (sep === -1) {
+        errors.push(`Line ${lineNo}: missing "|" separator. Use "Book Title | 1, 2".`);
+        return;
+      }
+      const title = trimmed.slice(0, sep).trim();
+      if (!title) {
+        errors.push(`Line ${lineNo}: book title cannot be empty.`);
+        return;
+      }
+      const key = title.toLowerCase();
+      if (seen.has(key)) {
+        errors.push(`Line ${lineNo}: duplicate book name "${title}".`);
+        return;
+      }
+
+      const right = trimmed.slice(sep + 1).trim();
+      if (!right) {
+        errors.push(`Line ${lineNo}: no square numbers listed for "${title}".`);
+        return;
+      }
+
+      const tokens = right.split(",");
+      const squares = [];
+      const sqSeen = new Set();
+      let lineValid = true;
+
+      for (const tok of tokens) {
+        const s = tok.trim();
+        if (!/^\d+$/.test(s)) {
+          errors.push(`Line ${lineNo}: invalid square value "${s}" (use integers 1–25).`);
+          lineValid = false;
+          continue;
+        }
+        const n = Number(s);
+        if (n < 1 || n > 25) {
+          errors.push(`Line ${lineNo}: square ${n} is out of range (must be 1–25).`);
+          lineValid = false;
+          continue;
+        }
+        if (!sqSeen.has(n)) {
+          sqSeen.add(n);
+          squares.push(n);
+        }
+      }
+
+      if (lineValid) {
+        seen.add(key);
+        squares.sort((a, b) => a - b);
+        books.push({ title, squares });
+      }
+    });
+
+    if (errors.length === 0 && books.length === 0) {
+      errors.push("Enter at least one book line.");
+    }
+    return { books, errors };
+  }
+
+  function maxBipartiteMatch(books) {
+    const matchSq = new Map();
+
+    function dfs(bookIdx, visited) {
+      for (const sq of books[bookIdx].squares) {
+        if (visited.has(sq)) continue;
+        visited.add(sq);
+        if (!matchSq.has(sq) || dfs(matchSq.get(sq), visited)) {
+          matchSq.set(sq, bookIdx);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    for (let i = 0; i < books.length; i++) {
+      dfs(i, new Set());
+    }
+
+    const assigned = [];
+    const usedBooks = new Set();
+    for (let sq = 1; sq <= 25; sq++) {
+      if (matchSq.has(sq)) {
+        const idx = matchSq.get(sq);
+        assigned.push({ book: books[idx].title, square: sq });
+        usedBooks.add(idx);
+      }
+    }
+
+    const remaining = [];
+    for (let sq = 1; sq <= 25; sq++) {
+      if (!matchSq.has(sq)) remaining.push(sq);
+    }
+
+    const unassigned = books
+      .filter((_, idx) => !usedBooks.has(idx))
+      .map((b) => b.title);
+
+    return { assigned, remaining, unassigned };
+  }
+
+  function clearNode(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function renderResults(result, totalBooks) {
+    clearNode(assignedList);
+    clearNode(unassignedList);
+
+    summaryEl.textContent = `Filled ${result.assigned.length} of 25 squares using ${result.assigned.length} of ${totalBooks} books.`;
+
+    for (const item of result.assigned) {
+      const li = document.createElement("li");
+      li.textContent = `${item.book} \u2192 Square ${item.square}`;
+      assignedList.appendChild(li);
+    }
+
+    remainingText.textContent = result.remaining.length
+      ? result.remaining.join(", ")
+      : "None (all 25 squares filled).";
+
+    if (result.unassigned.length) {
+      unassignedWrap.classList.remove("hidden");
+      for (const title of result.unassigned) {
+        const li = document.createElement("li");
+        li.textContent = title;
+        unassignedList.appendChild(li);
+      }
+    } else {
+      unassignedWrap.classList.add("hidden");
+    }
+
+    const planLines = [
+      `Book Bingo Plan (${result.assigned.length}/25 filled):`,
+      ...result.assigned.map((a) => `${a.book} -> ${a.square}`),
+      `Remaining squares: ${result.remaining.length ? result.remaining.join(", ") : "None"}`
+    ];
+    if (result.unassigned.length) {
+      planLines.push(`Unassigned books: ${result.unassigned.join(", ")}`);
+    }
+    lastPlanText = planLines.join("\n");
+    copyBtn.disabled = false;
+    resultsEl.classList.remove("hidden");
+  }
+
+  function run() {
+    statusBox.textContent = ""; manual.hidden = true;
+    const { books, errors } = parseInput(inputEl.value);
+    if (errors.length) {
+      errorBox.textContent = errors.join("\n");
+      errorBox.classList.remove("hidden");
+      resultsEl.classList.add("hidden");
+      copyBtn.disabled = true;
+      lastPlanText = "";
+      return;
+    }
+    errorBox.classList.add("hidden");
+    const result = maxBipartiteMatch(books);
+    renderResults(result, books.length);
+  }
+
+  solveBtn.addEventListener("click", run);
+  inputEl.addEventListener("input", () => {
+    errorBox.classList.add("hidden");
+    resultsEl.classList.add("hidden");
+    lastPlanText = "";
+    statusBox.textContent = ""; manual.hidden = true;
+    copyBtn.disabled = true;
+  });
+  clearBtn.addEventListener("click", () => {
+    inputEl.value = "";
+    errorBox.classList.add("hidden");
+    resultsEl.classList.add("hidden");
+    statusBox.textContent = ""; manual.hidden = true;
+    copyBtn.disabled = true;
+    lastPlanText = "";
+  });
+  copyBtn.addEventListener("click", async () => {
+    if (!lastPlanText) return;
+    try {
+      const plan = lastPlanText; await navigator.clipboard.writeText(plan); if (plan !== lastPlanText) return;
+      statusBox.textContent = "Plan copied to clipboard.";
+    } catch {
+      if (!lastPlanText) return; manual.value = lastPlanText; manual.hidden = false; manual.select(); statusBox.textContent = "Copy the selected plan manually.";
+    }
+  });
+})();
+</script>
+</body>
+</html>
