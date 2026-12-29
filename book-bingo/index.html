@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Book Bingo Matcher</title>
+<title>Book Bingo Optimizer – Match Books to a 25-Square Card</title>
 <style>
   :root { --bg: #f8f7f4; --card: #ffffff; --text: #1f2328; --muted: #59636e; --border: #d0d7de; --accent: #0969da; --err: #cf222e; --ok: #1a7f37; }
   * { box-sizing: border-box; }
@@ -26,6 +26,18 @@
   .meta { color: var(--muted); font-size: 0.95rem; margin-bottom: 12px; }
   .hidden { display: none; }
 </style>
+<style>
+.mf-guide{max-width:760px;margin:32px auto 16px;padding:20px 12px;border-top:1px solid #becbc6;color:#304e46;font:16px/1.55 system-ui,sans-serif}
+.mf-guide p{margin:6px 0 14px}.mf-guide a{color:#145143;text-underline-offset:3px}
+@media print{.mf-guide{display:none!important}}
+</style><meta name="description" content="List the squares each book qualifies for. Find a layout that fills the most squares without repeating a book, then copy your reading plan.">
+<link rel="canonical" href="https://fckdtng.github.io/microfactory-tools/book-bingo/">
+<link rel="sitemap" type="application/xml" href="https://fckdtng.github.io/microfactory-tools/sitemap.xml">
+<meta property="og:site_name" content="MicroFactory">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Book Bingo Optimizer – Match Books to a 25-Square Card">
+<meta property="og:description" content="List the squares each book qualifies for. Find a layout that fills the most squares without repeating a book, then copy your reading plan.">
+<meta property="og:url" content="https://fckdtng.github.io/microfactory-tools/book-bingo/">
 </head>
 <body>
 <main>
@@ -279,5 +291,9 @@
   });
 })();
 </script>
-</body>
+<aside class="mf-guide no-print">
+<strong>Why did a book move to a different square?</strong>
+<p>A book that fits several prompts can move to make room for one that fits only a single prompt. If you have two editions of the same book, enter the title once and combine its eligible squares.</p>
+<nav aria-label="More tools"><a href="../">All MicroFactory tools</a> · <a href="../libby-merge/">Libby Tag Merger →</a></nav>
+</aside></body>
 </html>

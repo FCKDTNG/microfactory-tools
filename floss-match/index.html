@@ -1,12 +1,24 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Floss Match — Compare DMC thread lists for cross stitch</title>
-<meta name="description" content="Paste two to ten cross-stitch patterns and the DMC thread codes in your stash. Compare pairs and copy your shortest color shopping list, offline.">
+<title>DMC Thread List Calculator for Cross Stitch | Floss Match</title>
+
 <style>
 *{box-sizing:border-box}body{margin:0 auto;background:#faf7ef;color:#263f39;font:16px/1.5 system-ui,sans-serif;max-width:1220px;padding:24px 4vw}header,.bar,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #d5d9cd;padding-bottom:18px}strong.brand{font: bold 25px Georgia;letter-spacing:-.7px;display:flex;align-items:center;gap:10px}small,footer,.note{font-size:13px;color:#586b63}.intro{display:flex;align-items:center;justify-content:space-between;padding:35px 0 27px}.intro p{margin:8px 0 0;color:#51665a}h1,h2,h3,p{margin:0}h1{font:500 clamp(35px,4.4vw,62px)/1.04 Georgia;letter-spacing:-.045em}h1 i{color:#a44330}h2{font:500 27px Georgia;letter-spacing:-.6px}h3{font-size:16px}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;background:transparent;padding:8px 12px;border:1px solid #b6c4b8;border-radius:8px;font-size:14px;font-weight:600}button:hover{background:#e8eee3}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #d3934b;outline-offset:3px}.link{border:0;text-decoration:underline;text-underline-offset:4px;padding:6px}.cards{display:grid;grid-template-columns:1.16fr 1fr;gap:24px;align-items:start}.paper{border-radius:18px;padding:24px;background:#fffefa;border:1px solid #dfded3}.panel{background:#173f37;color:#fffdf6;padding:25px;border-radius:18px}.panel small{color:#c6ddd0}.panel h2{margin:12px 0;overflow-wrap:anywhere;font-size:29px}.panel .note{color:#d1dfd7}.panel .line{justify-content:start;gap:30px;padding:6px 0 18px;border-bottom:1px dashed #7d9989}.panel strong{display:block;color:#fae3aa;font:42px Georgia}.panel button{color:#173f37;background:#f9dd9e;border:0;padding:12px 16px}.panel button:hover{background:#ffedc8}.panel .chips{margin:10px 0 19px;display:flex;gap:6px;flex-wrap:wrap}.chips span{padding:5px 10px;background:#ffffff1a;border-radius:7px;font:600 16px/1.4 monospace}.kicker{letter-spacing:.13em;text-transform:uppercase;font-size:11px;font-weight:bold}.rows{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:17px 0}.pattern{min-width:0}.pattern .bar{flex-wrap:nowrap;gap:7px}.pattern input{width:100%;min-width:0;background:none;font-weight:650;border:0;border-bottom:1px dotted #b6c4b8;font-size:15px;padding:4px 0}.pattern button{padding:1px 5px;border:none;font-size:19px;color:#8f4936}textarea{width:100%;padding:11px 12px;background:#fbfaf6;resize:vertical;min-height:80px;border:1px solid #d8dacf;border-radius:9px;display:block;margin:7px 0;font:15px/1.6 Consolas,monospace}.sub{padding:18px 0 8px}#err{color:#a23a2b;margin-top:8px;font-size:14px}.pair{display:flex;text-align:left;width:100%;align-items:center;gap:10px;border:none;padding:12px 10px;justify-content:space-between;border-bottom:1px solid #dfded3;border-radius:0}.pair span{overflow-wrap:anywhere}.pair small{flex-shrink:0}.pair[aria-pressed=true]{background:#e0ebdf;border-radius:8px;color:#1c4c3b}#ranks{margin-top:7px;max-height:320px;overflow:auto}#add{width:100%;border-style:dashed}#buytitle{margin-top:18px}.pill{border:1px solid #93ab9c;border-radius:30px;padding:4px 9px;font-size:12px;color:#d4e5d7}footer{margin-top:25px;border-top:1px solid #d5d9cd;padding:16px 0}.art{width:24%;max-width:235px;transform:rotate(-5deg)}#copymsg{margin-top:6px}#copyarea{color:#183e38} [hidden]{display:none!important}
 @media(max-width:780px){.cards{grid-template-columns:1fr;gap:14px}.paper,.panel{padding:17px}.intro{padding:24px 0}.art{display:none}header small{display:none}.rows{gap:10px}.pair{font-size:13px}.bar{gap:8px}body{padding:14px 4vw}.pattern input,textarea{font-size:16px}}@media(max-width:410px){.rows{grid-template-columns:1fr}.brand{font-size:20px!important}.link{padding:4px}}
-</style></head>
+</style><style>
+.mf-guide{max-width:760px;margin:32px auto 16px;padding:20px 12px;border-top:1px solid #becbc6;color:#304e46;font:16px/1.55 system-ui,sans-serif}
+.mf-guide p{margin:6px 0 14px}.mf-guide a{color:#145143;text-underline-offset:3px}
+@media print{.mf-guide{display:none!important}}
+</style><meta name="description" content="Compare 2 to 10 cross-stitch patterns with your DMC floss stash. Find the pair that needs the fewest new colors and copy your shopping list.">
+<link rel="canonical" href="https://fckdtng.github.io/microfactory-tools/floss-match/">
+<link rel="sitemap" type="application/xml" href="https://fckdtng.github.io/microfactory-tools/sitemap.xml">
+<meta property="og:site_name" content="MicroFactory">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DMC Thread List Calculator for Cross Stitch | Floss Match">
+<meta property="og:description" content="Compare 2 to 10 cross-stitch patterns with your DMC floss stash. Find the pair that needs the fewest new colors and copy your shopping list.">
+<meta property="og:url" content="https://fckdtng.github.io/microfactory-tools/floss-match/">
+</head>
 <body><header><strong class="brand"><svg width="32" height="32" viewBox="0 0 32 32" stroke="#ad523d" stroke-width="3.5" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13m16-10 10 10M29 3 19 13M3 19l10 10m0-10L3 29"/><path stroke="#819269" d="M19 19l10 10m0-10L19 29"/></svg>Floss Match</strong><small>Private by design · Runs offline</small><div> <button class="link" id="reset">Clear</button></div></header>
 <div class="intro"><div><h1>Two patterns. <i>Fewer colors.</i></h1><p>Find the pair that needs the fewest new DMC thread colors.</p></div>
 <svg class="art" viewBox="0 0 244 112" aria-hidden="true"><defs><g id="bob"><path d="M-31-45h62v13l-9 5v54l9 5v13h-62V32l9-5v-54l-9-5Z" fill="#fffdf7" stroke="#c3b99f"/><circle cy="-36" r="3" fill="#d2c8b3"/><rect x="-26" y="-26" width="52" height="52" rx="6" fill="currentColor"/><path d="M-25-20l50 6m-50 0 50 6m-50 0 50 6m-50 0 50 6m-50 0 50 6m-50 0 50 6m-50 0 50 6" stroke="white" opacity=".42" fill="none" stroke-width="2"/></g></defs><use href="#bob" transform="translate(48 59) rotate(-17)" color="#ce6951"/><use href="#bob" transform="translate(114 53) rotate(5)" color="#e1ae4d"/><use href="#bob" transform="translate(180 56) rotate(18)" color="#568375"/><path d="M196 69Q238 63 228 84T209 84T242 92" fill="none" stroke="#568375" stroke-width="2"/></svg></div>
@@ -106,4 +118,8 @@ document.querySelector('main').oninput=e=>{if(e.target.readOnly)return;active=''
 
 $('reset').onclick=()=>setAll([[],[]],'');
 setAll([[],[]],'')
-</script></body></html>
+</script><aside class="mf-guide no-print">
+<strong>How do I compare two patterns with my floss stash?</strong>
+<p>Paste the color numbers for each pattern separately. Add only the colors you have enough of for both projects. A shared color appears once on the shopping list even if both patterns use it.</p>
+<nav aria-label="More tools"><a href="../">All MicroFactory tools</a> · <a href="../diamond-labels/">Diamond Labels →</a></nav>
+</aside></body></html>

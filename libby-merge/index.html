@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Libby Tag CSV Merger</title>
+<title>Merge Libby Tag CSV Exports by ISBN | Libby Tag Merger</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; line-height: 1.5; }
   h1, h2 { margin-top: 1.5rem; }
@@ -21,6 +21,18 @@
   th { background: #f0f2f5; }
   .hidden { display: none; }
 *{box-sizing:border-box}html{background:#f6f5ee;color:#153a34}body{color:#193f39}h1{font:500 clamp(31px,5vw,55px) Georgia;letter-spacing:-.04em;margin-bottom:15px}h2{font:500 24px Georgia}.note{border-left:4px solid #bc6042;background:#fff9ed;padding:18px;border-radius:4px 14px 14px 4px}.controls,section{background:#fffefa;padding:18px;border-radius:14px;border:1px solid #e0dfd6;margin:15px 0}section h2{margin-top:0}button,input{max-width:100%;font-size:15px}button{padding:10px 14px;border:1px solid #bac8c0;border-radius:8px;color:#234039}button.primary,#exportBtn:not(:disabled){background:#17483d;color:white}#fileList span{overflow-wrap:anywhere}.file-row{flex-wrap:wrap}.file-row input[type=text]{font-size:16px;border:1px solid #bec9c0;border-radius:6px;padding:8px;flex:auto}#mergedWrap,#candidatesWrap{overflow:auto}td{overflow-wrap:anywhere;min-width:120px}th{background:#e2eee7;color:#234039}body{margin-top:24px}button:enabled:hover{outline:2px solid #bf723f}</style>
+<style>
+.mf-guide{max-width:760px;margin:32px auto 16px;padding:20px 12px;border-top:1px solid #becbc6;color:#304e46;font:16px/1.55 system-ui,sans-serif}
+.mf-guide p{margin:6px 0 14px}.mf-guide a{color:#145143;text-underline-offset:3px}
+@media print{.mf-guide{display:none!important}}
+</style><meta name="description" content="Combine Libby tag exports in your browser. Keep tag names, match books by ISBN and review possible duplicates before saving a single CSV.">
+<link rel="canonical" href="https://fckdtng.github.io/microfactory-tools/libby-merge/">
+<link rel="sitemap" type="application/xml" href="https://fckdtng.github.io/microfactory-tools/sitemap.xml">
+<meta property="og:site_name" content="MicroFactory">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Merge Libby Tag CSV Exports by ISBN | Libby Tag Merger">
+<meta property="og:description" content="Combine Libby tag exports in your browser. Keep tag names, match books by ISBN and review possible duplicates before saving a single CSV.">
+<meta property="og:url" content="https://fckdtng.github.io/microfactory-tools/libby-merge/">
 </head>
 <body>
   <h1>Libby Tag CSV Merger</h1>
@@ -283,5 +295,9 @@
   $("exportBtn").addEventListener("click", exportCSV);
 })();
 </script>
-</body>
+<aside class="mf-guide no-print">
+<strong>Why do some titles appear twice?</strong>
+<p>A print book and an audiobook can have different ISBNs. They stay separate so you can keep both editions. Check the flagged rows before combining any entries by hand.</p>
+<nav aria-label="More tools"><a href="../">All MicroFactory tools</a> · <a href="../book-bingo/">Book Bingo →</a></nav>
+</aside></body>
 </html>
