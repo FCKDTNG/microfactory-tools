@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Arrange already-made English paper piecing hexagons using exact fabric counts and reduce same-fabric neighbors. Print your numbered rows.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexie Fabric Planner</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1c2430;
+    --muted: #5a6577;
+    --border: #d5dce6;
+    --accent: #2563eb;
+    --danger: #dc2626;
+    --ok: #15803d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  main {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  h1 { margin: 0 0 6px; font-size: 1.5rem; }
+  .subtitle { margin: 0 0 16px; color: var(--muted); font-size: 0.95rem; }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  @media (max-width: 640px) {
+    .controls { grid-template-columns: 1fr; }
+  }
+  label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+  input, textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font: inherit;
+  }
+  .hint { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  button {
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .error {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    font-size: 0.9rem;
+    display: none;
+  }
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 0.95rem;
+    margin-bottom: 12px;
+  }
+  .badge-ok { color: var(--ok); font-weight: 700; }
+  .badge-warn { color: var(--danger); font-weight: 700; }
+  .grid-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    background: #fcfcfd;
+  }
+  svg { display: block; max-width: none; height: auto; }
+  .rows-list li { overflow-wrap: anywhere; break-inside: avoid; }
+  [hidden] { display: none !important; }
+  .rows-list {
+    margin: 0;
+    padding-left: 20px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9rem;
+  }
+  .rows-list li { margin: 4px 0; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 0.85rem;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: #fff;
+  }
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(0,0,0,0.2);
+  }
+  @media print {
+    body { background: #fff; }
+    .no-print { display: none !important; }
+    .panel { border: none; padding: 0; margin-bottom: 12px; }
+    .grid-wrap { border: none; padding: 0; overflow: visible; }
+    svg { max-width:100%; height:auto; }
+  }
+</style>
+<link rel="canonical" href="https://fckdtng.github.io/microfactory-tools/hexie-planner/">
+</head>
+<body>
+<main>
+  <h1>Hexie Fabric Planner</h1>
+  <p class="subtitle">Arrange already-made hexies by exact fabric count and print numbered rows. The layout tries to reduce same-fabric neighbors; it may not find the best possible arrangement. Red borders mark pieces that still touch a matching fabric.</p>
+
+  <section class="panel no-print" aria-label="Inputs">
+    <div class="controls">
+      <div>
+        <label for="colsInput">Columns</label>
+        <input id="colsInput" type="number" min="1" max="50" step="1" value="6">
+        <div class="hint">1 to 50 hexes per row.</div>
+      </div>
+      <div>
+        <label for="countsInput">Fabric quantities</label>
+        <input id="countsInput" type="text" value="18, 12, 4" placeholder="e.g. 18, 12, 4">
+        <div class="hint">Positive integers separated by commas, spaces, or newlines (Fabric 1, Fabric 2, ...). Up to 1,200 pieces in this first version.</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="generateBtn" class="primary" type="button">Generate layout</button>
+      <button id="exampleBtn" type="button">Load example (18, 12, 4)</button>
+      <button id="printBtn" type="button" disabled>Print numbered rows</button>
+    </div>
+    <div id="errorBox" class="error" role="alert"></div>
+    <p id="layoutNotice" class="hint" role="status" hidden>Inputs changed. Generate a new layout before printing.</p>
+  </section>
+
+  <section id="outputSection" class="panel" aria-live="polite">
+    <div id="statsBar" class="stats"></div>
+    <div id="gridWrap" class="grid-wrap"></div>
+    <div id="legend" class="legend"></div>
+  </section>
+
+  <section id="rowsSection" class="panel">
+    <h2 style="margin:0 0 8px;font-size:1.1rem;">Numbered Rows</h2>
+    <ol id="rowsList" class="rows-list"></ol>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const MAX_PIECES = 1200;
+  const MAX_PASSES = 35;
+
+  const colsInput = document.getElementById("colsInput");
+  const countsInput = document.getElementById("countsInput");
+  const generateBtn = document.getElementById("generateBtn");
+  const exampleBtn = document.getElementById("exampleBtn");
+  const printBtn = document.getElementById("printBtn");
+  const errorBox = document.getElementById("errorBox");
+  const statsBar = document.getElementById("statsBar");
+  const gridWrap = document.getElementById("gridWrap");
+  const legend = document.getElementById("legend");
+  const rowsList = document.getElementById("rowsList");
+  const outputSection = document.getElementById("outputSection");
+  const rowsSection = document.getElementById("rowsSection");
+  const layoutNotice = document.getElementById("layoutNotice");
+  function invalidate() {
+    printBtn.disabled = true;
+    outputSection.hidden = true;
+    rowsSection.hidden = true;
+    layoutNotice.hidden = false;
+    statsBar.textContent = ""; gridWrap.textContent = ""; legend.textContent = ""; rowsList.textContent = "";
+  }
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = "block";
+  }
+
+  function clearError() {
+    errorBox.textContent = "";
+    errorBox.style.display = "none";
+  }
+
+  function parseInputs() {
+    const colsRaw = colsInput.value.trim();
+    if (!/^\d+$/.test(colsRaw)) {
+      return { error: "Columns must be a whole number between 1 and 50." };
+    }
+    const cols = Number(colsRaw);
+    if (cols < 1 || cols > 50) {
+      return { error: "Columns must be between 1 and 50." };
+    }
+
+    const raw = countsInput.value.trim();
+    if (!raw) {
+      return { error: "Enter at least one fabric quantity." };
+    }
+    const tokens = raw.split(/[\s,;]+/).filter(Boolean);
+    const counts = [];
+    let total = 0;
+
+    for (let i = 0; i < tokens.length; i++) {
+      if (!/^\d+$/.test(tokens[i])) {
+        return { error: "Invalid quantity \"" + tokens[i] + "\". Use positive whole numbers only." };
+      }
+      const n = Number(tokens[i]);
+      if (n <= 0) {
+        return { error: "Each fabric quantity must be at least 1 (found 0 at position " + (i + 1) + ")." };
+      }
+      counts.push(n);
+      total += n;
+    }
+
+    if (total > MAX_PIECES) {
+      return { error: "Total pieces (" + total + ") exceeds the offline limit of " + MAX_PIECES + "." };
+    }
+
+    return { cols, counts, total };
+  }
+
+  function buildAdjacency(total, cols) {
+    const adj = Array.from({ length: total }, () => []);
+    for (let i = 0; i < total; i++) {
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      const isOdd = (r & 1) === 1;
+      const deltas = isOdd
+        ? [[0, -1], [0, 1], [-1, 0], [-1, 1], [1, 0], [1, 1]]
+        : [[0, -1], [0, 1], [-1, -1], [-1, 0], [1, -1], [1, 0]];
+      for (let d = 0; d < deltas.length; d++) {
+        const nr = r + deltas[d][0];
+        const nc = c + deltas[d][1];
+        if (nr >= 0 && nc >= 0 && nc < cols) {
+          const j = nr * cols + nc;
+          if (j >= 0 && j < total) {
+            adj[i].push(j);
+          }
+        }
+      }
+    }
+    return adj;
+  }
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+  }
+
+  function countConflicts(grid, adj) {
+    let pairs = 0;
+    for (let i = 0; i < grid.length; i++) {
+      const fi = grid[i];
+      const nbs = adj[i];
+      for (let k = 0; k < nbs.length; k++) {
+        const j = nbs[k];
+        if (j > i && grid[j] === fi) pairs++;
+      }
+    }
+    return pairs;
+  }
+
+  function swapDelta(grid, adj, i, j) {
+    const a = grid[i];
+    const b = grid[j];
+    if (a === b) return 0;
+
+    let before = 0;
+    let after = 0;
+    const ni = adj[i];
+    for (let k = 0; k < ni.length; k++) {
+      const u = ni[k];
+      if (u === j) continue;
+      if (grid[u] === a) before++;
+      if (grid[u] === b) after++;
+    }
+    const nj = adj[j];
+    for (let k = 0; k < nj.length; k++) {
+      const v = nj[k];
+      if (v === i) continue;
+      if (grid[v] === b) before++;
+      if (grid[v] === a) after++;
+    }
+    return after - before;
+  }
+
+  function optimizeLayout(counts, cols) {
+    const grid = [];
+    for (let f = 0; f < counts.length; f++) {
+      for (let k = 0; k < counts[f]; k++) {
+        grid.push(f + 1);
+      }
+    }
+    shuffle(grid);
+
+    const adj = buildAdjacency(grid.length, cols);
+    if (counts.length <= 1 || grid.length <= 1) {
+      return { grid, adj, conflicts: countConflicts(grid, adj), swaps: 0 };
+    }
+
+    let swaps = 0;
+    const n = grid.length;
+
+    for (let pass = 0; pass < MAX_PASSES; pass++) {
+      let improved = false;
+      for (let i = 0; i < n; i++) {
+        const fi = grid[i];
+        let hasConflict = false;
+        const ni = adj[i];
+        for (let k = 0; k < ni.length; k++) {
+          if (grid[ni[k]] === fi) {
+            hasConflict = true;
+            break;
+          }
+        }
+        if (!hasConflict) continue;
+
+        let bestJ = -1;
+        let bestDelta = 0;
+        const step = n > 300 ? Math.max(1, Math.floor(n / 180)) : 1;
+        const start = (pass + i) % step;
+
+        for (let j = start; j < n; j += step) {
+          if (j === i || grid[j] === fi) continue;
+          const d = swapDelta(grid, adj, i, j);
+          if (d < bestDelta) {
+            bestDelta = d;
+            bestJ = j;
+          }
+        }
+
+        if (bestJ !== -1) {
+          const tmp = grid[i];
+          grid[i] = grid[bestJ];
+          grid[bestJ] = tmp;
+          swaps++;
+          improved = true;
+        }
+      }
+      if (!improved) break;
+    }
+
+    return { grid, adj, conflicts: countConflicts(grid, adj), swaps };
+  }
+
+  function fabricColor(id, totalFabrics) {
+    const hue = Math.round(((id - 1) * 360 / Math.max(totalFabrics, 1) + 18) % 360);
+    return "hsl(" + hue + ", 62%, 82%)";
+  }
+
+  function hexPoints(cx, cy, r) {
+    const pts = [];
+    for (let a = 0; a < 6; a++) {
+      const rad = (Math.PI / 180) * (60 * a - 30);
+      pts.push((cx + r * Math.cos(rad)).toFixed(2) + "," + (cy + r * Math.sin(rad)).toFixed(2));
+    }
+    return pts.join(" ");
+  }
+
+  function render(cols, counts, result) {
+    const { grid, adj, conflicts, swaps } = result;
+    const total = grid.length;
+    const rows = Math.ceil(total / cols);
+
+    statsBar.textContent = "";
+    const parts = [
+      ["Total pieces: ", String(total), ""],
+      ["Rows: ", String(rows), ""],
+      ["Fabrics: ", String(counts.length), ""],
+      ["Swaps used: ", String(swaps), ""],
+      ["Remaining conflicts: ", String(conflicts), conflicts === 0 ? "badge-ok" : "badge-warn"]
+    ];
+    for (let i = 0; i < parts.length; i++) {
+      const span = document.createElement("span");
+      span.appendChild(document.createTextNode(parts[i][0]));
+      const strong = document.createElement("strong");
+      strong.textContent = parts[i][1];
+      if (parts[i][2]) strong.className = parts[i][2];
+      span.appendChild(strong);
+      statsBar.appendChild(span);
+    }
+
+    const R = 24;
+    const dx = Math.sqrt(3) * R;
+    const dy = 1.5 * R;
+    const pad = 14;
+    const hasOddRow = rows > 1;
+    const width = Math.ceil(pad * 2 + cols * dx + (hasOddRow ? dx / 2 : 0));
+    const height = Math.ceil(pad * 2 + (rows - 1) * dy + 2 * R);
+
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+    svg.setAttribute("width", String(width));
+    svg.setAttribute("height", String(height));
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Staggered hex grid with " + total + " pieces and " + conflicts + " remaining conflicts");
+
+    const centers = new Array(total);
+    const inConflict = new Array(total).fill(false);
+
+    for (let i = 0; i < total; i++) {
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      const cx = pad + ((r & 1) ? dx / 2 : 0) + c * dx + dx / 2;
+      const cy = pad + r * dy + R;
+      centers[i] = [cx, cy];
+
+      const nbs = adj[i];
+      for (let k = 0; k < nbs.length; k++) {
+        if (grid[nbs[k]] === grid[i]) {
+          inConflict[i] = true;
+          break;
+        }
+      }
+    }
+
+    for (let i = 0; i < total; i++) {
+      const [cx, cy] = centers[i];
+      const poly = document.createElementNS(SVG_NS, "polygon");
+      poly.setAttribute("points", hexPoints(cx, cy, R - 1));
+      poly.setAttribute("fill", fabricColor(grid[i], counts.length));
+      poly.setAttribute("stroke", inConflict[i] ? "#dc2626" : "#475569");
+      poly.setAttribute("stroke-width", inConflict[i] ? "2.4" : "1.1");
+      svg.appendChild(poly);
+
+      const txt = document.createElementNS(SVG_NS, "text");
+      txt.setAttribute("x", cx.toFixed(2));
+      txt.setAttribute("y", (cy + 5).toFixed(2));
+      txt.setAttribute("text-anchor", "middle");
+      txt.setAttribute("font-size", "13");
+      txt.setAttribute("font-weight", "700");
+      txt.setAttribute("fill", "#0f172a");
+      txt.textContent = String(grid[i]);
+      svg.appendChild(txt);
+    }
+
+    for (let i = 0; i < total; i++) {
+      const nbs = adj[i];
+      for (let k = 0; k < nbs.length; k++) {
+        const j = nbs[k];
+        if (j > i && grid[j] === grid[i]) {
+          const line = document.createElementNS(SVG_NS, "line");
+          line.setAttribute("x1", centers[i][0].toFixed(2));
+          line.setAttribute("y1", centers[i][1].toFixed(2));
+          line.setAttribute("x2", centers[j][0].toFixed(2));
+          line.setAttribute("y2", centers[j][1].toFixed(2));
+          line.setAttribute("stroke", "#dc2626");
+          line.setAttribute("stroke-width", "1.6");
+          line.setAttribute("stroke-dasharray", "3 2");
+          line.setAttribute("opacity", "0.75");
+          svg.appendChild(line);
+        }
+      }
+    }
+
+    gridWrap.textContent = "";
+    gridWrap.appendChild(svg);
+
+    legend.textContent = "";
+    for (let f = 0; f < counts.length; f++) {
+      const item = document.createElement("span");
+      item.className = "legend-item";
+      const sw = document.createElement("span");
+      sw.className = "swatch";
+      sw.style.background = fabricColor(f + 1, counts.length);
+      item.appendChild(sw);
+      item.appendChild(document.createTextNode("Fabric " + (f + 1) + ": " + counts[f]));
+      legend.appendChild(item);
+    }
+
+    rowsList.textContent = "";
+    for (let r = 0; r < rows; r++) {
+      const start = r * cols;
+      const end = Math.min(start + cols, total);
+      const rowVals = grid.slice(start, end).join(", ");
+      const li = document.createElement("li");
+      li.textContent = "Row " + (r + 1) + (r % 2 === 1 ? " (shifted): " : ": ") + rowVals;
+      rowsList.appendChild(li);
+    }
+  }
+
+  function run() {
+    clearError();
+    const parsed = parseInputs();
+    if (parsed.error) {
+      invalidate();
+      showError(parsed.error);
+      return;
+    }
+    const result = optimizeLayout(parsed.counts, parsed.cols);
+    render(parsed.cols, parsed.counts, result);
+    outputSection.hidden = false; rowsSection.hidden = false;
+    layoutNotice.hidden = true; printBtn.disabled = false;
+  }
+
+  [colsInput, countsInput].forEach(el => {
+    el.addEventListener("input", () => { clearError(); invalidate(); });
+    el.addEventListener("change", () => { clearError(); invalidate(); });
+  });
+  generateBtn.addEventListener("click", run);
+  exampleBtn.addEventListener("click", function () {
+    colsInput.value = "6";
+    countsInput.value = "18, 12, 4";
+    run();
+  });
+  printBtn.addEventListener("click", function () {
+    if (!printBtn.disabled) window.print();
+  });
+
+  run();
+})();
+</script>
+</body>
+</html>
